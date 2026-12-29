@@ -50,7 +50,8 @@ small{color:var(--muted)}
 #prev,#fin,#next{flex:1 1 0;min-width:0;min-height:52px;line-height:1.4}
 .card{background:var(--paint);color:#16181c;border-radius:18px;padding:12px;margin-bottom:12px;border-top:10px solid var(--blue);box-shadow:0 12px 28px #0006}
 .card img{display:block;width:100%;background:#fff;border-radius:10px;padding:6px}
-.ghost{position:absolute;inset:0 0 auto;pointer-events:none}
+.ghost{position:absolute;inset:0 0 auto;z-index:1;pointer-events:none}
+.pending{opacity:0}
 .opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .opts button{background:#fff;color:#16181c;border-color:#c9ced7;font-weight:800;padding:10px 4px}
 .opts .sel{background:var(--blue);border-color:var(--blue);color:#fff}

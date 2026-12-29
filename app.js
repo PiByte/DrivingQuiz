@@ -53,12 +53,18 @@ const answered = () => a.filter(Boolean).length;
 function cancelAdvance() { clearTimeout(advance); document.querySelector('.auto')?.classList.remove('going'); }
 function stop() { clearInterval(timer); cancelAdvance(); }
 
-// The picture box keeps a steady height (45% of its width); only taller images grow it, smoothly
+// The picture box only grows during an exam, so the buttons below don't bounce between questions
+let picHeight = 0;
 function fit(card) {
   const pic = card.querySelector('.pic'), im = pic?.firstElementChild;
-  if (pic && im.naturalWidth) pic.style.height = Math.max(pic.clientWidth * .45, im.offsetHeight) + 'px';
+  if (!pic || !im.naturalWidth) return;
+  picHeight = Math.max(picHeight, pic.clientWidth * .45, im.offsetHeight);
+  pic.style.height = picHeight + 'px';
 }
-addEventListener('resize', () => document.querySelectorAll('.stage .card:not(.ghost)').forEach(fit));
+addEventListener('resize', () => {
+  picHeight = 0;
+  document.querySelectorAll('.stage .card:not(.ghost)').forEach(fit);
+});
 
 function home() {
   stop(); x = null;
@@ -82,6 +88,7 @@ function start(k) {
 function open(session) {
   ({ x, a, i, end } = session);
   ex = session.ids.map(id => byId.get(id));
+  picHeight = 0;
   a = a.map(v => v || undefined);
   // The shell is built once; only the question card is swapped afterwards
   m.innerHTML = `<div class="bar row"><button onclick="confirmTwice(this,'خروج قطعی؟',quit)">${ic('exit')}خروج</button><b id="num"></b><b class="timer" id="t"></b></div>
@@ -119,23 +126,33 @@ function tick() {
 // dir: 1 = forward, -1 = backward, 0 = no animation
 function draw(dir) {
   const e = ex, stage = $('stage');
-  const old = stage.querySelector('.card:not(.ghost)');
+  let old = stage.querySelector('.card:not(.ghost)');
   const card = document.createElement('div');
   card.className = 'card';
   card.innerHTML = `<div class="pic">${img(e[i])}</div>` + `<div class="opts">${[1, 2, 3, 4].map(n => `<button onclick="pick(${n})">گزینه ${F(n)}</button>`).join('')}</div>`;
-  stage.querySelectorAll('.ghost').forEach(g => g.remove());
-  if (old && dir && !calm.matches) {
-    const timing = { duration: 380, easing: 'cubic-bezier(.25,.8,.25,1)' };
-    old.classList.add('ghost');
-    // In RTL, moving forward means the next card arrives from the left
-    old.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${dir * 105}%)`, opacity: 0 }], { ...timing, fill: 'forwards' }).onfinish = () => old.remove();
-    card.animate([{ transform: `translateX(${dir * -105}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], timing);
-  } else old?.remove();
   const oldHeight = old?.querySelector('.pic').style.height;
+  // Tapped again before the last card appeared: drop it and keep the visible one
+  if (old?.classList.contains('pending')) { old.remove(); old = stage.querySelector('.ghost'); }
+  else stage.querySelectorAll('.ghost').forEach(g => g.remove());
+  const animate = old && dir && !calm.matches;
+  if (animate) {
+    old.classList.add('ghost');
+    card.classList.add('pending');
+  } else old?.remove();
   stage.prepend(card);
   const pic = card.querySelector('.pic');
   pic.style.height = oldHeight || pic.clientWidth * .45 + 'px';
-  pic.firstElementChild.decode().catch(() => {}).then(() => fit(card));
+  // The old card stays on screen until the new picture is ready, then they cross-fade
+  pic.firstElementChild.decode().catch(() => {}).then(() => {
+    if (!card.isConnected || card.classList.contains('ghost')) return;
+    fit(card);
+    if (!animate) return;
+    card.classList.remove('pending');
+    const timing = { duration: 320, easing: 'ease-out' };
+    // In RTL, moving forward means the next card arrives from the left
+    card.animate([{ transform: `translateX(${dir * -24}px)` }, { transform: 'none' }], timing);
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, fill: 'forwards' }).onfinish = () => old.remove();
+  });
   mark();
   // Preload the neighbouring images so they are ready while sliding
   [i + 1, i - 1].forEach(k => { if (e[k]) new Image().src = `img/${e[k][0]}.webp`; });
