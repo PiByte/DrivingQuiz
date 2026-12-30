@@ -90,6 +90,8 @@ function notify(state, text, percent, detail = '') {
 
 async function saveImages() {
   if (saving || !('caches' in window)) return;
+  // Plain browser visitors don't download the whole set
+  if (!justInstalled && !matchMedia('(display-mode: standalone)').matches) return;
   saving = true;
   hidden = false;
   let done = 0, bytes = 0, fetched = 0;
@@ -128,6 +130,9 @@ async function saveImages() {
   }
 }
 addEventListener('online', saveImages);
+// Start downloading as soon as the user installs the app
+let justInstalled = false;
+addEventListener('appinstalled', () => { justInstalled = true; saveImages(); });
 
 function home() {
   stop(); x = null;
