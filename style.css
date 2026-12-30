@@ -87,7 +87,8 @@ small{color:var(--muted)}
 
 @media(max-width:420px){.dots{grid-template-columns:repeat(6,1fr)}.bar button{padding:6px 10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.modes{margin-bottom:12px}.modes button{flex:1}
+.modes{margin-bottom:12px;align-items:stretch}
+#offline{text-align:center;font-size:.8rem;opacity:.7}.modes button{flex:1}
 .install{display:block;width:100%;margin-bottom:12px}
 .card img{cursor:zoom-in}
 #zoom{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#fff;overflow:hidden}

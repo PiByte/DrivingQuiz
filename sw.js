@@ -1,14 +1,12 @@
-// Offline support: the whole app and all question images are cached on first visit
-importScripts('data.js');
+// Offline support: the app is cached on install; app.js downloads the question images
 const CACHE = 'aeennameh-1';
-const CORE = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'traffic.js', 'three.min.js', 'vazirmatn.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-round-192.png', 'icon-round-512.png'];
+const CORE = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'traffic.js', 'three.min.js', 'vazirmatn.woff2', 'manifest.webmanifest', 'icon-round-192.png', 'icon-round-512.png'];
 
 self.addEventListener('install', ev => ev.waitUntil((async () => {
   const cache = await caches.open(CACHE);
   await cache.addAll(CORE);
-  // Images go in small batches; one failed picture must not cancel the install
-  for (let k = 0; k < Q.length; k += 20)
-    await Promise.allSettled(Q.slice(k, k + 20).map(q => cache.add(`img/${q[0]}.webp`)));
+  // Optional file: a missing icon must not cancel the install
+  await cache.add('icon-192.png').catch(() => {});
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', ev => ev.waitUntil(clients.claim()));

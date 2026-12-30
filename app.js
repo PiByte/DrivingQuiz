@@ -66,6 +66,44 @@ addEventListener('resize', () => {
   document.querySelectorAll('.stage .card:not(.ghost)').forEach(fit);
 });
 
+// Download every question image for offline use; anything missed is retried on the next visit
+let offlineText = '', saving = false;
+function showOffline(text) {
+  offlineText = text;
+  const el = document.getElementById('offline');
+  if (el) el.textContent = text;
+}
+async function saveImages() {
+  if (saving || !('caches' in window)) return;
+  saving = true;
+  try {
+    const cache = await caches.open('aeennameh-1'); // same name as CACHE in sw.js
+    const have = new Set((await cache.keys()).map(r => r.url));
+    const todo = Q.map(q => new URL(`img/${q[0]}.webp`, location.href).href).filter(url => !have.has(url));
+    if (!todo.length) return showOffline('همه‌ی سوال‌ها برای استفاده‌ی آفلاین آماده‌اند.');
+    navigator.storage?.persist?.(); // ask the browser not to evict the images
+    let done = Q.length - todo.length;
+    const one = async url => {
+      const res = await fetch(url);
+      if (!res.ok || !res.headers.get('content-type')?.startsWith('image/')) return;
+      await cache.put(url, res);
+      done++;
+    };
+    for (let k = 0; k < todo.length; k += 6) {
+      await Promise.allSettled(todo.slice(k, k + 6).map(one));
+      showOffline(`در حال ذخیره برای استفاده‌ی آفلاین: ${F(done)} از ${F(Q.length)}`);
+      if (!navigator.onLine) break;
+    }
+    showOffline(done === Q.length ? 'همه‌ی سوال‌ها برای استفاده‌ی آفلاین آماده‌اند.'
+      : `ذخیره‌ی آفلاین کامل نشد (${F(done)} از ${F(Q.length)}). با اینترنت دوباره برنامه را باز کنید.`);
+  } catch {
+    showOffline('ذخیره برای استفاده‌ی آفلاین انجام نشد.');
+  } finally {
+    saving = false;
+  }
+}
+addEventListener('online', saveImages);
+
 function home() {
   stop(); x = null;
   const extra = `<div class="row modes"><button class="pri" onclick="start('random')">${ic('shuffle')}آزمون تصادفی</button>
@@ -74,7 +112,8 @@ function home() {
   m.innerHTML = `<div class="sign"><div><h1>${ic('wheel')} آزمون آیین‌نامه</h1>
     <p>${F(Q.length)} سوال · هر آزمون ۲۰ دقیقه · قبولی با حداکثر ۴ غلط</p></div></div><div class="posts"></div>${extra}
     <div class="grid">${E.map((e, k) => `<button onclick="start(${k})" class="${best[k] >= e.length - 4 ? 'passed' : ''}" aria-label="آزمون ${F(k + 1)}">
-      <b>آزمون</b><span class="limit">${F(k + 1)}</span><small>${F(e.length)} سوال</small>${best[k] != null ? `<span class="best ${best[k] >= e.length - 4 ? 'ok' : ''}">${best[k] >= e.length - 4 ? ic('check') : ''}بهترین: ${F(best[k])} از ${F(e.length)}</span>` : ''}</button>`).join('')}</div>${donate(false)}`;
+      <b>آزمون</b><span class="limit">${F(k + 1)}</span><small>${F(e.length)} سوال</small>${best[k] != null ? `<span class="best ${best[k] >= e.length - 4 ? 'ok' : ''}">${best[k] >= e.length - 4 ? ic('check') : ''}بهترین: ${F(best[k])} از ${F(e.length)}</span>` : ''}</button>`).join('')}</div>
+    <p id="offline">${offlineText}</p>${donate(false)}`;
   scrollTo(0, 0);
 }
 
@@ -272,7 +311,10 @@ addEventListener('click', ev => {
 });
 
 // PWA: offline cache and install button (needs https or localhost)
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js');
+  saveImages();
+}
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); installer = ev; if (x === null && document.querySelector('.grid')) home(); });
 function install() { installer.prompt(); installer = null; home(); }
 
