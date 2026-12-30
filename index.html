@@ -11,10 +11,27 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="splash" aria-label="در حال بارگذاری">
+  <img src="icon-round-192.png" alt="" width="128" height="128">
+  <h1>آزمون آیین‌نامه</h1>
+  <p>تمرین کن، قبول شو</p>
+  <div class="load"><i></i></div>
+</div>
 <main id="m"></main>
 <script src="data.js"></script>
 <script src="app.js"></script>
 <script src="three.min.js"></script>
 <script src="traffic.js"></script>
+<script>
+// The splash shows only in the installed app: keep it long enough to read, then fade out
+const splash = document.getElementById('splash');
+if (getComputedStyle(splash).display !== 'none') {
+  const shown = new Promise(done => setTimeout(done, 1200));
+  Promise.all([shown, document.fonts.ready]).then(() => {
+    splash.classList.add('hide');
+    setTimeout(() => splash.remove(), 400);
+  });
+}
+</script>
 </body>
 </html>

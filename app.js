@@ -66,38 +66,56 @@ addEventListener('resize', () => {
   document.querySelectorAll('.stage .card:not(.ghost)').forEach(fit);
 });
 
-// Download every question image for offline use; anything missed is retried on the next visit
-let offlineText = '', saving = false;
-function showOffline(text) {
-  offlineText = text;
-  const el = document.getElementById('offline');
-  if (el) el.textContent = text;
+// Download every question image for offline use; progress and result show in a notice at the top
+let saving = false, hidden = false, hideTimer;
+const toast = document.createElement('div');
+toast.id = 'toast';
+toast.hidden = true;
+toast.setAttribute('role', 'status');
+toast.innerHTML = `<div class="row"><span></span><button class="retry">تلاش دوباره</button><button class="close" aria-label="بستن">${ic('cross')}</button></div><progress max="100"></progress>`;
+document.body.append(toast);
+toast.querySelector('.retry').onclick = () => saveImages();
+toast.querySelector('.close').onclick = () => { hidden = true; toast.hidden = true; };
+
+// state: busy, done or failed
+function notify(state, text, percent) {
+  clearTimeout(hideTimer);
+  toast.className = state;
+  toast.querySelector('span').textContent = text;
+  toast.querySelector('progress').value = percent;
+  toast.hidden = hidden;
+  if (state === 'done') hideTimer = setTimeout(() => toast.hidden = true, 4000);
 }
+
 async function saveImages() {
   if (saving || !('caches' in window)) return;
   saving = true;
+  hidden = false;
+  let done = 0;
+  const percent = () => Math.floor(done * 100 / Q.length);
+  const progress = () => notify('busy', `ذخیره‌ی سوال‌ها برای حالت آفلاین: ٪${F(percent())}`, percent());
+  const failed = () => notify('failed', `دانلود نیمه‌تمام ماند (٪${F(percent())}). اینترنت را بررسی کنید.`, percent());
   try {
     const cache = await caches.open('aeennameh-1'); // same name as CACHE in sw.js
     const have = new Set((await cache.keys()).map(r => r.url));
     const todo = Q.map(q => new URL(`img/${q[0]}.webp`, location.href).href).filter(url => !have.has(url));
-    if (!todo.length) return showOffline('همه‌ی سوال‌ها برای استفاده‌ی آفلاین آماده‌اند.');
+    if (!todo.length) { toast.hidden = true; return; } // nothing to report
     navigator.storage?.persist?.(); // ask the browser not to evict the images
-    let done = Q.length - todo.length;
+    done = Q.length - todo.length;
+    progress();
     const one = async url => {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
       if (!res.ok || !res.headers.get('content-type')?.startsWith('image/')) return;
       await cache.put(url, res);
       done++;
+      progress();
     };
-    for (let k = 0; k < todo.length; k += 6) {
+    for (let k = 0; k < todo.length && navigator.onLine; k += 6)
       await Promise.allSettled(todo.slice(k, k + 6).map(one));
-      showOffline(`در حال ذخیره برای استفاده‌ی آفلاین: ${F(done)} از ${F(Q.length)}`);
-      if (!navigator.onLine) break;
-    }
-    showOffline(done === Q.length ? 'همه‌ی سوال‌ها برای استفاده‌ی آفلاین آماده‌اند.'
-      : `ذخیره‌ی آفلاین کامل نشد (${F(done)} از ${F(Q.length)}). با اینترنت دوباره برنامه را باز کنید.`);
+    if (done === Q.length) notify('done', 'دانلود کامل شد؛ همه‌ی سوال‌ها بدون اینترنت هم باز می‌شوند.', 100);
+    else failed();
   } catch {
-    showOffline('ذخیره برای استفاده‌ی آفلاین انجام نشد.');
+    failed();
   } finally {
     saving = false;
   }
@@ -112,8 +130,7 @@ function home() {
   m.innerHTML = `<div class="sign"><div><h1>${ic('wheel')} آزمون آیین‌نامه</h1>
     <p>${F(Q.length)} سوال · هر آزمون ۲۰ دقیقه · قبولی با حداکثر ۴ غلط</p></div></div><div class="posts"></div>${extra}
     <div class="grid">${E.map((e, k) => `<button onclick="start(${k})" class="${best[k] >= e.length - 4 ? 'passed' : ''}" aria-label="آزمون ${F(k + 1)}">
-      <b>آزمون</b><span class="limit">${F(k + 1)}</span><small>${F(e.length)} سوال</small>${best[k] != null ? `<span class="best ${best[k] >= e.length - 4 ? 'ok' : ''}">${best[k] >= e.length - 4 ? ic('check') : ''}بهترین: ${F(best[k])} از ${F(e.length)}</span>` : ''}</button>`).join('')}</div>
-    <p id="offline">${offlineText}</p>${donate(false)}`;
+      <b>آزمون</b><span class="limit">${F(k + 1)}</span><small>${F(e.length)} سوال</small>${best[k] != null ? `<span class="best ${best[k] >= e.length - 4 ? 'ok' : ''}">${best[k] >= e.length - 4 ? ic('check') : ''}بهترین: ${F(best[k])} از ${F(e.length)}</span>` : ''}</button>`).join('')}</div>${donate(false)}`;
   scrollTo(0, 0);
 }
 
@@ -265,7 +282,7 @@ function review(ok, blank, filter) {
     ${q[2] ? '<p>منابع برای این سوال یکسان نیستند (شاید ترتیب گزینه‌ها فرق دارد)؛ پاسخ را بررسی کنید.</p>' : ''}</div>`).join('') || '<div class="card empty">سوالی در این بخش نیست.</div>';
   m.innerHTML = `<div class="card result"><div class="light ${pass ? 'pass' : 'fail'}"><i></i><i></i><i></i></div>
     <div class="score">${F(ok)} / ${F(e.length)}</div>
-    <p>${mine ? F(ok) + ' سوال از لیست اشتباهات حذف شد.' : pass ? 'قبول شدی، راه بازه!' : 'این بار قبول نشدی، دوباره تمرین کن.'}<br>غلط: ${F(e.length - ok - blank)} · بی‌پاسخ: ${F(blank)}</p>
+    <p>${mine ? F(ok) + ' سوال از لیست اشتباهات حذف شد.' : pass ? 'قبول شدی، جاده بازه!' : 'این بار قبول نشدی، دوباره تمرین کن.'}<br>غلط: ${F(e.length - ok - blank)} · بی‌پاسخ: ${F(blank)}</p>
     <div class="row"><button onclick="home()">${ic('home')}خانه</button><button class="pri" onclick="start('${k0}')">${ic('retry')}دوباره</button></div>
     </div>
     ${donate(pass && !mine)}

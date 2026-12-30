@@ -4,8 +4,12 @@ const CORE = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'traffic.js'
 
 self.addEventListener('install', ev => ev.waitUntil((async () => {
   const cache = await caches.open(CACHE);
-  await cache.addAll(CORE);
-  // Optional file: a missing icon must not cancel the install
+  // 'reload' skips the HTTP cache, so changed icons replace the old ones
+  await cache.addAll(CORE.map(url => new Request(url, { cache: 'reload' })));
+  // Optional files: a missing one must not cancel the install
+  // A missing file may come back as an HTML page, so keep the photo only if it is an image
+  const photo = await fetch('splash.webp', { cache: 'reload' }).catch(() => null);
+  if (photo?.ok && photo.headers.get('content-type')?.startsWith('image/')) await cache.put('splash.webp', photo);
   await cache.add('icon-192.png').catch(() => {});
   await self.skipWaiting();
 })()));
