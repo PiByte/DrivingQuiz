@@ -72,17 +72,18 @@ const toast = document.createElement('div');
 toast.id = 'toast';
 toast.hidden = true;
 toast.setAttribute('role', 'status');
-toast.innerHTML = `<div class="row"><span></span><button class="retry">تلاش دوباره</button><button class="close" aria-label="بستن">${ic('cross')}</button></div><progress max="100"></progress>`;
+toast.innerHTML = `<div class="row"><span></span><button class="retry">تلاش دوباره</button><button class="close" aria-label="بستن">${ic('cross')}</button></div><progress max="100"></progress><small></small>`;
 document.body.append(toast);
 toast.querySelector('.retry').onclick = () => saveImages();
 toast.querySelector('.close').onclick = () => { hidden = true; toast.hidden = true; };
 
 // state: busy, done or failed
-function notify(state, text, percent) {
+function notify(state, text, percent, detail = '') {
   clearTimeout(hideTimer);
   toast.className = state;
   toast.querySelector('span').textContent = text;
   toast.querySelector('progress').value = percent;
+  toast.querySelector('small').textContent = detail;
   toast.hidden = hidden;
   if (state === 'done') hideTimer = setTimeout(() => toast.hidden = true, 4000);
 }
@@ -91,10 +92,13 @@ async function saveImages() {
   if (saving || !('caches' in window)) return;
   saving = true;
   hidden = false;
-  let done = 0;
+  let done = 0, bytes = 0, fetched = 0;
+  // The total size is not known in advance, so it is estimated from the average picture so far
+  const mb = count => F(Number((bytes / fetched * count / 1048576).toFixed(1)));
+  const size = () => fetched ? `حدود ${mb(done)} از ${mb(Q.length)} مگابایت · مانده: ${mb(Q.length - done)} مگابایت` : '';
   const percent = () => Math.floor(done * 100 / Q.length);
-  const progress = () => notify('busy', `ذخیره‌ی سوال‌ها برای حالت آفلاین: ٪${F(percent())}`, percent());
-  const failed = () => notify('failed', `دانلود نیمه‌تمام ماند (٪${F(percent())}). اینترنت را بررسی کنید.`, percent());
+  const progress = () => notify('busy', `ذخیره‌ی سوال‌ها برای حالت آفلاین: ٪${F(percent())}`, percent(), size());
+  const failed = () => notify('failed', `دانلود نیمه‌تمام ماند (٪${F(percent())}). اینترنت را بررسی کنید.`, percent(), size());
   try {
     const cache = await caches.open('aeennameh-1'); // same name as CACHE in sw.js
     const have = new Set((await cache.keys()).map(r => r.url));
@@ -106,13 +110,16 @@ async function saveImages() {
     const one = async url => {
       const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
       if (!res.ok || !res.headers.get('content-type')?.startsWith('image/')) return;
-      await cache.put(url, res);
+      const blob = await res.blob();
+      await cache.put(url, new Response(blob, { headers: res.headers }));
+      bytes += blob.size;
+      fetched++;
       done++;
       progress();
     };
     for (let k = 0; k < todo.length && navigator.onLine; k += 6)
       await Promise.allSettled(todo.slice(k, k + 6).map(one));
-    if (done === Q.length) notify('done', 'دانلود کامل شد؛ همه‌ی سوال‌ها بدون اینترنت هم باز می‌شوند.', 100);
+    if (done === Q.length) notify('done', 'دانلود کامل شد؛ همه‌ی سوال‌ها بدون اینترنت هم باز می‌شوند.', 100, size());
     else failed();
   } catch {
     failed();
@@ -282,7 +289,7 @@ function review(ok, blank, filter) {
     ${q[2] ? '<p>منابع برای این سوال یکسان نیستند (شاید ترتیب گزینه‌ها فرق دارد)؛ پاسخ را بررسی کنید.</p>' : ''}</div>`).join('') || '<div class="card empty">سوالی در این بخش نیست.</div>';
   m.innerHTML = `<div class="card result"><div class="light ${pass ? 'pass' : 'fail'}"><i></i><i></i><i></i></div>
     <div class="score">${F(ok)} / ${F(e.length)}</div>
-    <p>${mine ? F(ok) + ' سوال از لیست اشتباهات حذف شد.' : pass ? 'قبول شدی، جاده بازه!' : 'این بار قبول نشدی، دوباره تمرین کن.'}<br>غلط: ${F(e.length - ok - blank)} · بی‌پاسخ: ${F(blank)}</p>
+    <p>${mine ? F(ok) + ' سوال از لیست اشتباهات حذف شد.' : pass ? 'قبول شدی، راه بازه!' : 'این بار قبول نشدی، دوباره تمرین کن.'}<br>غلط: ${F(e.length - ok - blank)} · بی‌پاسخ: ${F(blank)}</p>
     <div class="row"><button onclick="home()">${ic('home')}خانه</button><button class="pri" onclick="start('${k0}')">${ic('retry')}دوباره</button></div>
     </div>
     ${donate(pass && !mine)}

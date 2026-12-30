@@ -153,5 +153,5 @@ button .ic{margin-inline-end:6px}
 #splash h1{margin:8px 0 0;font-size:1.5rem}
 #splash p{margin:0;opacity:.7}
 #splash .load{width:180px;height:6px;margin-top:20px;border-radius:6px;background:#ffffff1f;overflow:hidden}
-#splash .load i{display:block;height:100%;background:var(--yellow);transform-origin:right;animation:load 1.2s ease-out both}
+#splash .load i{display:block;height:100%;background:var(--yellow);transform-origin:right;animation:load 2s ease-out both}
 @keyframes load{from{transform:scaleX(0)}}

@@ -12,10 +12,9 @@
 </head>
 <body>
 <div id="splash" aria-label="در حال بارگذاری">
-  <img src="icon-round-192.png" alt="" width="128" height="128">
-  <h1>آزمون آیین‌نامه</h1>
-  <p>تمرین کن، قبول شو</p>
+  <h1>دیگه قبول شدن سخت نیست!</h1>
   <div class="load"><i></i></div>
+  <small dir="ltr">Developed by PiByte</small>
 </div>
 <main id="m"></main>
 <script src="data.js"></script>
@@ -26,7 +25,7 @@
 // The splash shows only in the installed app: keep it long enough to read, then fade out
 const splash = document.getElementById('splash');
 if (getComputedStyle(splash).display !== 'none') {
-  const shown = new Promise(done => setTimeout(done, 1200));
+  const shown = new Promise(done => setTimeout(done, 2000));
   Promise.all([shown, document.fonts.ready]).then(() => {
     splash.classList.add('hide');
     setTimeout(() => splash.remove(), 400);
